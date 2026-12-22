@@ -152,6 +152,7 @@ PostgreSQL + Alembic; autenticación y auditoría por rol; pruebas E2E automatiz
 ## 24. Uso y validación de IA
 - **Qué se apoyó en IA:** todo el diseño y el código (backend, frontend, pruebas, scripts, este README) fue generado con asistencia de un modelo de lenguaje (Claude, vía Claude Code) a partir de un prompt maestro; decisiones de arquitectura, modelo de datos, interpretación de ambigüedades (§12) y metodología estadística las propuso el asistente.
 - **Qué se ejecutó y verificó (automáticamente):** importación y conteos del dataset; 82 pruebas pytest; benchmark; compilación TypeScript/Vite; construcción de imagen Docker y health check; recorrido en Chromium con Playwright y revisión de capturas por el asistente.
+- **Rediseño de interfaz (§26), verificado automáticamente:** 82 pruebas de backend sin cambios; `tsc` y build sin errores; recorrido completo con Playwright (cancelar CIT-0068, rechazo de PAC-022, aceptación de PAC-014, panel y perfil de la jefa) sin errores de consola; axe-core sin violaciones en 9 rutas × 4 anchos (1440, 1024, 890 y 390 px); sin desbordes horizontales; Lighthouse móvil en la agenda: accesibilidad 100 (antes 91) y rendimiento 85–86 (antes 81–84); lista de espera con 5.000 filas simuladas. **No** hubo revisión visual humana: las capturas las revisó el asistente.
 - **Defectos hallados y corregidos durante la verificación:** SQLITE_BUSY bajo aceptaciones concurrentes (el bloqueo se tomaba tras una lectura); la agenda no se actualizaba al cambiar solo los parámetros de URL; el candidato con oferta pendiente se rotulaba «excluido».
 - **Limitaciones identificadas:** ver §21. El orden de candidatos y la tasa 14,2 % coinciden con los valores esperados del paquete, pero las pruebas se escribieron junto con el código por el mismo asistente.
 - **Validación humana:** **ninguna realizada todavía.** La revisión descrita es automatizada/por IA y no sustituye la validación del participante.
@@ -162,6 +163,9 @@ PostgreSQL + Alembic; autenticación y auditoría por rol; pruebas E2E automatiz
   4. Revisar el ZIP: sin datos personales, sin bases de datos, tamaño < 50 MB.
   5. Probar en su navegador habitual y con teclado (Tab/Enter/Esc).
   6. Ajustar la sección de IA a lo que usted efectivamente revisó.
+
+## 26. Rediseño de interfaz (rama `rediseno-ui`)
+Se rediseñó solo el frontend (sistema de diseño propio, línea de tiempo en la agenda, pantalla de recuperación como puesto de trabajo, panel ordenado por preguntas, lenguaje en español sin jerga interna). El backend, la API, los datos y las reglas no cambiaron. Detalle, tokens y capturas antes/después en `docs/rediseno/` (`DISENO.md`, `antes/`, `despues/`). Esta rama no se desplegó: la demo pública sigue sirviendo el frontend anterior hasta que se reconstruya `frontend/dist`.
 
 ## 25. Guía rápida de demostración (3–5 min)
 **Estado inicial esperado (base limpia):** reloj 16-12-2026 12:00; 153 citas (51/día): 62 confirmada, 39 atendida, 38 agendada, 9 no_asistio, 5 cancelada; 0 cupos, 0 ofertas; 40 en espera. **Si la base ya fue modificada**, restáurela: detenga el servidor y ejecute `CUPO360_ALLOW_RESET=1 .venv/bin/python scripts/restore_demo.py --yes-reset-demo` (respalda la base anterior; nunca se ejecuta sola ni está en la API). Para probar sin tocar la demo: `scripts/run_tests.sh` o `CUPO360_DB=/tmp/demo.db scripts/run_local.sh 8361`.
