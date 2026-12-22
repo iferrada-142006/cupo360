@@ -1,17 +1,41 @@
+@import '@fontsource-variable/atkinson-hyperlegible-next';
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
-:root { color-scheme: light; }
-body { @apply bg-petrol-50 text-slate-800 antialiased; }
-:focus-visible { outline: 2px solid #0d9488; outline-offset: 2px; }
-.btn { @apply inline-flex items-center justify-center gap-1 rounded-md px-3 py-1.5 text-sm font-medium border transition-colors disabled:opacity-50 disabled:cursor-not-allowed; }
-.btn-primary { @apply btn bg-petrol-900 border-petrol-900 text-white hover:bg-petrol-800; }
-.btn-teal { @apply btn bg-teal2-600 border-teal2-600 text-white hover:bg-teal2-700; }
-.btn-ghost { @apply btn bg-white border-slate-300 text-slate-700 hover:bg-slate-50; }
-.btn-danger { @apply btn bg-white border-rose-400 text-rose-700 hover:bg-rose-50; }
-.btn-lab { @apply btn bg-lab-600 border-lab-600 text-white hover:bg-lab-700; }
-.card { @apply rounded-lg border border-slate-200 bg-white; }
-.th { @apply px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 bg-slate-50 border-b border-slate-200; }
-.td { @apply px-3 py-2 text-sm border-b border-slate-100 align-middle; }
-.input { @apply rounded-md border border-slate-300 bg-white px-2 py-1.5 text-sm; }
+:root {
+  --fondo: #F4F7F7; --superficie: #FFFFFF; --linea: #DCE4E5; --borde-control: #7C9096;
+  --tinta: #12262B; --tinta-2: #4A5F65; --petroleo: #0D3640; --petroleo-texto: #C9DADC;
+  --accion: #0B6B6B; --accion-hover: #095858; --peligro: #B42318; --peligro-fondo: #FDECEA;
+  --cupo-bg: #FFF1D2; --cupo-fg: #6F4300; --cupo-borde: #B87400;
+  --est-agendada-fg: #43565C; --est-agendada-bg: #EBF0F1;
+  --est-confirmada-fg: #1B5A9E; --est-confirmada-bg: #E7F0FA;
+  --est-llego-fg: #0A6464; --est-llego-bg: #DDF2F0;
+  --est-atendida-fg: #2B6540; --est-atendida-bg: #E8F3EB;
+  --est-noasistio-fg: #93370D; --est-noasistio-bg: #FDEEE4;
+  --est-cancelada-fg: #5A646B; --est-cancelada-bg: #F1F3F4;
+  --est-riesgo-fg: #9C1140; --est-riesgo-bg: #FCEAF0;
+  --est-lab-fg: #5B3FA6; --est-lab-bg: #F1EDFA;
+  color-scheme: light;
+}
+html { -webkit-text-size-adjust: 100%; }
+body { @apply bg-fondo text-tinta font-sans antialiased text-sm; font-variant-numeric: tabular-nums; font-weight: 400; }
+h1, h2, h3, h4, strong, th { font-weight: 600; }
+:focus-visible { outline: 2px solid var(--accion); outline-offset: 2px; border-radius: 4px; }
+.on-dark :focus-visible { outline-color: #9FE0DC; }
+.nums { font-variant-numeric: tabular-nums; }
+.nowrap-code { white-space: nowrap; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; scroll-behavior: auto !important; }
+}
+/* Scroll finos y visibles */
+.scroll-thin { scrollbar-width: thin; scrollbar-color: #9DB0B5 transparent; }
+/* Esqueleto */
+.skel { position: relative; overflow: hidden; background: #E6ECED; border-radius: 6px; }
+.skel::after { content: ''; position: absolute; inset: 0; transform: translateX(-100%); background: linear-gradient(90deg, transparent, rgba(255,255,255,.7), transparent); animation: shimmer 1.4s infinite; }
+/* Bloque de cupo: la forma propia del producto */
+.slot { border-radius: 6px; border-width: 2px; }
+.slot-liberado { background: var(--cupo-bg); color: var(--cupo-fg); border-style: dashed; border-color: var(--cupo-borde); }
+.slot-oferta { color: var(--cupo-fg); border-style: solid; border-color: var(--cupo-borde); background: linear-gradient(90deg, #FFDF9E 0 50%, var(--cupo-bg) 50% 100%); }
+.slot-recuperado { background: var(--accion); color: #fff; border-style: solid; border-color: var(--accion); }
+.slot-expirado { background: #EEF1F2; color: #4F5B61; border-style: dashed; border-color: #AEB9BD; }
