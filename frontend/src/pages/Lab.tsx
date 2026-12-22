@@ -43,16 +43,16 @@ function GraficoMeses({ meses }: { meses: { mes: string; tasa: number | null; pa
   const ticks = [0, max / 2, max]
   return (
     <svg viewBox={`0 0 ${W} ${H}`} className="w-full max-w-2xl" role="img" aria-label={`Tasa de inasistencia por mes: ${meses.map(m => `${mesLabel(m.mes)} ${pct(m.tasa)}${m.parcial ? ' (mes incompleto)' : ''}`).join(', ')}`}>
-      <defs><pattern id="rayas" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="#E6ECED" /><rect width="3" height="6" fill="#0B6B6B" /></pattern></defs>
-      {ticks.map(t => <g key={t}><line x1={ml} x2={W} y1={y(t)} y2={y(t)} stroke="#DCE4E5" /><text x={ml - 6} y={y(t) + 4} textAnchor="end" fontSize="11" fill="#4A5F65">{(t * 100).toFixed(0)} %</text></g>)}
+      <defs><pattern id="rayas" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="var(--linea)" /><rect width="3" height="6" fill="var(--accion)" /></pattern></defs>
+      {ticks.map(t => <g key={t}><line x1={ml} x2={W} y1={y(t)} y2={y(t)} stroke="var(--linea)" /><text x={ml - 6} y={y(t) + 4} textAnchor="end" fontSize="11" fill="var(--tinta-2)">{(t * 100).toFixed(0)} %</text></g>)}
       {meses.map((m, i) => {
         const x = ml + i * bw + bw * 0.18, w = bw * 0.64, v = m.tasa || 0
         return (
           <g key={m.mes}>
-            <rect x={x} y={y(v)} width={w} height={H - mb - y(v)} rx="3" fill={m.parcial ? 'url(#rayas)' : '#0B6B6B'} stroke="#0B6B6B" />
-            <text x={x + w / 2} y={y(v) - 5} textAnchor="middle" fontSize="12" fontWeight="600" fill="#12262B">{m.tasa === null ? '—' : (m.tasa * 100).toFixed(1).replace('.', ',') + ' %'}</text>
-            <text x={x + w / 2} y={H - mb + 16} textAnchor="middle" fontSize="12" fill="#12262B">{mesLabel(m.mes)}</text>
-            {m.parcial && <text x={x + w / 2} y={H - mb + 30} textAnchor="middle" fontSize="10.5" fill="#4A5F65">incompleto</text>}
+            <rect x={x} y={y(v)} width={w} height={H - mb - y(v)} rx="3" fill={m.parcial ? 'url(#rayas)' : 'var(--accion)'} stroke="var(--accion)" />
+            <text x={x + w / 2} y={y(v) - 5} textAnchor="middle" fontSize="12" fontWeight="600" fill="var(--tinta)">{m.tasa === null ? '—' : (m.tasa * 100).toFixed(1).replace('.', ',') + ' %'}</text>
+            <text x={x + w / 2} y={H - mb + 16} textAnchor="middle" fontSize="12" fill="var(--tinta)">{mesLabel(m.mes)}</text>
+            {m.parcial && <text x={x + w / 2} y={H - mb + 30} textAnchor="middle" fontSize="10.5" fill="var(--tinta-2)">incompleto</text>}
           </g>
         )
       })}
@@ -97,10 +97,10 @@ function Intervalo({ lo, mid, hi, emp }: { lo: number; mid: number; hi: number; 
   const w = 140, x = (v: number) => Math.min(w, Math.max(0, v * w))
   return (
     <svg width={w + 8} height="18" role="img" aria-label={`Media posterior ${pct(mid)}, intervalo 95 % de ${pct(lo)} a ${pct(hi)}; tasa observada ${pct(emp)}`}>
-      <line x1="4" x2={w + 4} y1="9" y2="9" stroke="#DCE4E5" />
-      <line x1={x(lo) + 4} x2={x(hi) + 4} y1="9" y2="9" stroke="#0B6B6B" strokeWidth="4" strokeLinecap="round" />
-      <circle cx={x(mid) + 4} cy="9" r="4.5" fill="#0D3640" />
-      <rect x={x(emp) + 1} y="3" width="6" height="12" fill="none" stroke="#4A5F65" strokeWidth="1.5" />
+      <line x1="4" x2={w + 4} y1="9" y2="9" stroke="var(--linea)" />
+      <line x1={x(lo) + 4} x2={x(hi) + 4} y1="9" y2="9" stroke="var(--accion)" strokeWidth="4" strokeLinecap="round" />
+      <circle cx={x(mid) + 4} cy="9" r="4.5" fill="var(--petroleo)" />
+      <rect x={x(emp) + 1} y="3" width="6" height="12" fill="none" stroke="var(--tinta-2)" strokeWidth="1.5" />
     </svg>
   )
 }
@@ -139,7 +139,7 @@ function Bayes() {
       <section>
         <div className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-2">
           <h2 className="text-xl font-semibold">Estimación por paciente</h2>
-          <label className="flex min-h-9 items-center gap-2 text-sm"><input type="checkbox" className="h-4 w-4 accent-[#0B6B6B]" checked={soloInfo} onChange={e => setSoloInfo(e.target.checked)} />Solo con información insuficiente</label>
+          <label className="flex min-h-9 items-center gap-2 text-sm"><input type="checkbox" className="h-4 w-4 accent-accion" checked={soloInfo} onChange={e => setSoloInfo(e.target.checked)} />Solo con información insuficiente</label>
           <span className="text-xs text-tinta-2">Gráfico: punto = media estimada, barra = intervalo de credibilidad 95 %, cuadro = tasa observada.</span>
         </div>
         <DataTable rows={items.slice(0, 60)} rowKey={(i: any) => i.paciente_id} caption="Estimación por paciente" maxHeight="28rem"

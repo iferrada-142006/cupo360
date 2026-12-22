@@ -6,7 +6,7 @@
 :root {
   --fondo: #F4F7F7; --superficie: #FFFFFF; --linea: #DCE4E5; --borde-control: #7C9096;
   --tinta: #12262B; --tinta-2: #4A5F65; --petroleo: #0D3640; --petroleo-texto: #C9DADC;
-  --accion: #0B6B6B; --accion-hover: #095858; --peligro: #B42318; --peligro-fondo: #FDECEA;
+  --accion: #0B6B6B; --accion-hover: #095858; --accion-claro: #7FD6D0; --peligro-hover: #962016; --isotipo-borde: #2A5B66; --peligro: #B42318; --peligro-fondo: #FDECEA;
   --cupo-bg: #FFF1D2; --cupo-fg: #6F4300; --cupo-borde: #B87400;
   --est-agendada-fg: #43565C; --est-agendada-bg: #EBF0F1;
   --est-confirmada-fg: #1B5A9E; --est-confirmada-bg: #E7F0FA;

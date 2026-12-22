@@ -11,7 +11,7 @@ export default {
       colors: {
         fondo: v('fondo'), superficie: v('superficie'), linea: v('linea'), 'borde-control': v('borde-control'),
         tinta: v('tinta'), 'tinta-2': v('tinta-2'), petroleo: v('petroleo'), 'petroleo-texto': v('petroleo-texto'),
-        accion: v('accion'), 'accion-hover': v('accion-hover'), peligro: v('peligro'), 'peligro-fondo': v('peligro-fondo'),
+        accion: v('accion'), 'accion-hover': v('accion-hover'), 'accion-claro': v('accion-claro'), 'peligro-hover': v('peligro-hover'), peligro: v('peligro'), 'peligro-fondo': v('peligro-fondo'),
         cupo: { DEFAULT: v('cupo-bg'), fg: v('cupo-fg'), borde: v('cupo-borde') },
         est: {
           'agendada-fg': v('est-agendada-fg'), 'agendada-bg': v('est-agendada-bg'),

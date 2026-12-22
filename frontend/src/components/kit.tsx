@@ -15,7 +15,7 @@ const BTN: Record<string, string> = {
   primary: 'bg-accion text-white border-accion hover:bg-accion-hover active:bg-accion-hover',
   secondary: 'bg-superficie text-tinta border-borde-control hover:bg-fondo active:bg-linea',
   ghost: 'bg-transparent text-tinta-2 border-transparent hover:bg-linea/60 active:bg-linea',
-  danger: 'bg-peligro text-white border-peligro hover:bg-[#962016]',
+  danger: 'bg-peligro text-white border-peligro hover:bg-peligro-hover',
   'danger-outline': 'bg-superficie text-peligro border-peligro/60 hover:bg-peligro-fondo active:bg-peligro-fondo',
 }
 export const Button = forwardRef<HTMLButtonElement, BtnProps>(function Button({ variant = 'secondary', size = 'md', loading, icon, className, children, disabled, ...rest }, ref) {
@@ -293,9 +293,9 @@ export function ToastView({ toast, onClose }: { toast: { msg: string; kind: 'ok'
 export function Isotipo({ size = 28 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden role="img">
-      <rect width="32" height="32" rx="7" fill="#0D3640" stroke="#2A5B66" />
-      <rect x="6" y="9" width="9" height="14" rx="2.5" fill="#0B6B6B" stroke="#7FD6D0" strokeWidth="1.5" />
-      <rect x="17" y="9" width="9" height="14" rx="2.5" fill="#FFF1D2" stroke="#B87400" strokeWidth="1.8" strokeDasharray="3 2.2" />
+      <rect width="32" height="32" rx="7" fill="var(--petroleo)" stroke="var(--isotipo-borde)" />
+      <rect x="6" y="9" width="9" height="14" rx="2.5" fill="var(--accion)" stroke="var(--accion-claro)" strokeWidth="1.5" />
+      <rect x="17" y="9" width="9" height="14" rx="2.5" fill="var(--cupo-bg)" stroke="var(--cupo-borde)" strokeWidth="1.8" strokeDasharray="3 2.2" />
     </svg>
   )
 }

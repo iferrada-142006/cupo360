@@ -162,7 +162,7 @@ function SideNav({ route, compact, onNavigate }: { route: string; compact?: bool
     <>
       <div className={cx('flex h-14 shrink-0 items-center gap-2.5 px-4', compact && 'md:justify-center md:px-0 xl:justify-start xl:px-4')}>
         <Isotipo size={28} />
-        <span className={cx('text-xl font-semibold tracking-tight text-white', compact && 'md:hidden xl:inline')}>Cupo<span className="text-[#7FD6D0]">360</span></span>
+        <span className={cx('text-xl font-semibold tracking-tight text-white', compact && 'md:hidden xl:inline')}>Cupo<span className="text-accion-claro">360</span></span>
       </div>
       <nav aria-label="Principal" className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-2 pb-3 pt-2">
         {OPERACIONAL.map(item)}
