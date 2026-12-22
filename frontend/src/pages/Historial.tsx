@@ -1,52 +1,82 @@
-import { useState } from 'react'
-import { fmtD, fmtDT } from '../api'
+import { useMemo, useState } from 'react'
+import { History } from 'lucide-react'
 import { go } from '../App'
-import { PageHeader, Loading, ErrorBox, Empty, EstadoBadge, useDebounced, useFetch } from '../components/ui'
+import { useApp, useDebounced, useFetch } from '../components/ui'
+import { Button, EmptyState, ErrorState, Field, LoadingBlock, Panel, PageHeader, Permanente, SearchField, Select, SlotBlock, StatusBadge, Tabs, CupoEstado, cx } from '../components/kit'
+import { eventoLabel, fmtFecha, fmtLargo, RESPUESTA_LABEL, estadoLabel } from '../lib/fmt'
 
 type O = { id: number; cupo_id: number; paciente_id: string; estado: string; respuesta: string | null; generada_en: string; respondida_en: string | null; actor: string; prioridad: string; fecha_ingreso: string; posicion_cola: number; cupo_inicio: string; cita_origen_id: string; estado_cupo: string }
 type E = { id: number; cupo_id: number; tipo: string; detalle: string; ocurrido_en: string; actor: string }
 
 export default function Historial() {
+  const [tab, setTab] = useState<'ofertas' | 'eventos'>('ofertas')
   const [pac, setPac] = useState('')
   const [estado, setEstado] = useState('')
   const dp = useDebounced(pac)
   const { data, error, loading } = useFetch<{ items: O[] }>(`/ofertas?${dp ? `paciente_id=${encodeURIComponent(dp)}&` : ''}${estado ? `estado=${estado}` : ''}`)
   const ev = useFetch<{ items: E[] }>('/eventos?limit=60')
+  const { actorNombre } = useApp()
+  const porCupo = useMemo(() => {
+    const m = new Map<number, O[]>()
+    ;[...(data?.items ?? [])].sort((a, b) => a.generada_en.localeCompare(b.generada_en)).forEach(o => m.set(o.cupo_id, [...(m.get(o.cupo_id) || []), o]))
+    return [...m.entries()].sort((a, b) => b[1][b[1].length - 1].generada_en.localeCompare(a[1][a[1].length - 1].generada_en))
+  }, [data])
   return (
     <div>
-      <PageHeader title="Historial de ofertas" sub="Registro de todas las ofertas y de la bitácora de eventos. La aplicación no permite modificar ni borrar ofertas o eventos; solo agregar." />
-      <div className="card mb-3 flex flex-wrap items-end gap-3 p-3">
-        <div><label htmlFor="p" className="block text-xs font-medium text-slate-600">Paciente</label><input id="p" className="input w-32" placeholder="PAC-022" value={pac} onChange={e => setPac(e.target.value)} /></div>
-        <div><label htmlFor="e" className="block text-xs font-medium text-slate-600">Estado de la oferta</label>
-          <select id="e" className="input" value={estado} onChange={e => setEstado(e.target.value)}><option value="">Todos</option>{['pendiente', 'aceptada', 'rechazada', 'no_contesta', 'expirada', 'invalidada'].map(x => <option key={x} value={x}>{x.replace('_', ' ')}</option>)}</select></div>
-      </div>
-      <div className="card mb-4 overflow-x-auto">
-        {loading && !data && <Loading />}
-        {error && <ErrorBox msg={error} />}
-        {data && data.items.length === 0 && <Empty>Aún no hay ofertas. Cancele una cita con anticipación y use «Recuperación de cupos».</Empty>}
-        {data && data.items.length > 0 && (
-          <table className="w-full min-w-[900px]">
-            <thead><tr>{['Oferta', 'Cupo', 'Paciente', 'Prioridad / ingreso', 'Pos.', 'Generada', 'Estado', 'Respuesta', ''].map(h => <th key={h} className="th">{h}</th>)}</tr></thead>
-            <tbody>{data.items.map(o => (
-              <tr key={o.id} className="hover:bg-slate-50">
-                <td className="td tabular-nums">#{o.id}</td>
-                <td className="td">#{o.cupo_id}<div className="text-xs text-slate-500">{fmtDT(o.cupo_inicio)} · {o.cita_origen_id}</div></td>
-                <td className="td font-medium">{o.paciente_id}</td>
-                <td className="td text-xs">{o.prioridad} · {fmtD(o.fecha_ingreso)}</td>
-                <td className="td tabular-nums">{o.posicion_cola}</td>
-                <td className="td text-xs">{fmtDT(o.generada_en)}<div className="text-slate-500">{o.actor}</div></td>
-                <td className="td"><EstadoBadge estado={o.estado} /></td>
-                <td className="td text-xs">{o.respuesta ? `${o.respuesta} · ${o.respondida_en && fmtDT(o.respondida_en)}` : '—'}</td>
-                <td className="td"><button className="btn-ghost !py-0.5 !text-xs" onClick={() => go('recuperacion', { cupo: o.cupo_id })}>Ver cupo</button></td>
-              </tr>))}</tbody>
-          </table>
+      <PageHeader sub={<Permanente>Registro permanente. No se puede editar ni borrar: solo se agregan nuevos eventos.</Permanente>} />
+      <Panel>
+        <div className="px-3"><Tabs label="Historial" value={tab} onChange={setTab} tabs={[{ id: 'ofertas', label: 'Ofertas por cupo' }, { id: 'eventos', label: 'Registro de eventos' }]} /></div>
+        {tab === 'ofertas' && (
+          <div className="p-4">
+            <div className="mb-4 flex flex-wrap items-end gap-3">
+              <Field label="Paciente" htmlFor="p" className="w-44 max-md:w-full"><SearchField id="p" label="Buscar paciente" value={pac} onChange={setPac} placeholder="PAC-022" /></Field>
+              <Field label="Estado de la oferta" htmlFor="e" className="w-48 max-md:w-full"><Select id="e" value={estado} onChange={e => setEstado(e.target.value)}><option value="">Todos</option>{['pendiente', 'aceptada', 'rechazada', 'no_contesta', 'expirada', 'invalidada'].map(x => <option key={x} value={x}>{estadoLabel(x)}</option>)}</Select></Field>
+            </div>
+            {loading && !data && <LoadingBlock what="ofertas" rows={3} />}
+            {error && <ErrorState msg={error} />}
+            {data && porCupo.length === 0 && <EmptyState icon={<History className="h-6 w-6" aria-hidden />} title="Todavía no hay ofertas" action={<Button variant="primary" onClick={() => go('agenda')}>Ir a la agenda</Button>}>Cancele una cita con anticipación y ofrezca el cupo desde «Recuperación de cupos».</EmptyState>}
+            <ul className="space-y-4">
+              {porCupo.map(([cupo, os]) => (
+                <li key={cupo}>
+                  <div className="rounded-panel border border-linea">
+                    <div className="flex flex-wrap items-center gap-3 border-b border-linea bg-fondo px-3 py-2 rounded-t-panel">
+                      <SlotBlock estado={os[0].estado_cupo as CupoEstado} className="h-6 w-10 !border" aria-hidden />
+                      <div className="min-w-0 flex-1"><strong className="nums">Cupo del {fmtLargo(os[0].cupo_inicio)}</strong><span className="text-sm text-tinta-2"> · liberado por {os[0].cita_origen_id}</span></div>
+                      <StatusBadge estado={os[0].estado_cupo} />
+                      <Button size="sm" variant="secondary" onClick={() => go('recuperacion', { cupo })}>Ver cupo</Button>
+                    </div>
+                    <ol className="space-y-3 p-4 pl-8">
+                      {os.map(o => (
+                        <li key={o.id} className="relative border-l-2 border-linea pl-4">
+                          <span aria-hidden className={cx('absolute -left-[7px] top-1 h-3 w-3 rounded-full border-2 border-superficie', o.estado === 'aceptada' ? 'bg-accion' : o.estado === 'pendiente' ? 'bg-cupo-borde' : 'bg-borde-control')} />
+                          <div className="flex flex-wrap items-center gap-2"><strong className="nums">{o.paciente_id}</strong><StatusBadge estado={o.estado} /><span className="text-xs text-tinta-2">Oferta #{o.id}</span></div>
+                          <p className="nums text-sm text-tinta-2">Ofrecida {fmtLargo(o.generada_en)} · {o.prioridad}, ingreso {fmtFecha(o.fecha_ingreso)}, posición {o.posicion_cola}{o.respuesta && o.respondida_en ? ` · ${RESPUESTA_LABEL[o.respuesta] || o.respuesta}, ${fmtLargo(o.respondida_en)}` : ''}</p>
+                        </li>
+                      ))}
+                    </ol>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </div>
         )}
-      </div>
-      <div className="card p-3">
-        <h2 className="mb-2 font-semibold text-petrol-900">Bitácora de eventos (últimos 60, más recientes primero)</h2>
-        {ev.data && ev.data.items.length === 0 && <p className="text-sm text-slate-500">Sin eventos.</p>}
-        <ol className="space-y-1">{ev.data?.items.map(e => <li key={e.id} className="border-l-2 border-petrol-700 pl-2 text-xs"><strong>{e.tipo.replace(/_/g, ' ')}</strong> · cupo #{e.cupo_id} · {fmtDT(e.ocurrido_en)} · {e.actor}<div className="text-slate-600">{e.detalle}</div></li>)}</ol>
-      </div>
+        {tab === 'eventos' && (
+          <div className="p-4">
+            <p className="mb-3 text-sm text-tinta-2">Los últimos 60 eventos, del más reciente al más antiguo.</p>
+            {ev.loading && !ev.data && <LoadingBlock what="eventos" rows={3} />}
+            {ev.error && <ErrorState msg={ev.error} />}
+            {ev.data && ev.data.items.length === 0 && <EmptyState title="Sin eventos todavía" />}
+            <ol className="space-y-3 border-l-2 border-linea pl-4">
+              {ev.data?.items.map(e => (
+                <li key={e.id} className="relative"><span aria-hidden className="absolute -left-[22px] top-1.5 h-2.5 w-2.5 rounded-full border-2 border-superficie bg-accion" />
+                  <p className="text-sm"><strong>{eventoLabel(e.tipo)}</strong> <span className="text-tinta-2">· cupo {e.cupo_id}</span></p>
+                  <p className="nums text-xs text-tinta-2">{fmtLargo(e.ocurrido_en)} · {actorNombre(e.actor)}</p>
+                  <p className="text-sm text-tinta-2">{e.detalle}</p></li>
+              ))}
+            </ol>
+          </div>
+        )}
+      </Panel>
     </div>
   )
 }
