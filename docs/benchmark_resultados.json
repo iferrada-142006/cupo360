@@ -1,0 +1,74 @@
+{
+  "entorno": {
+    "python": "3.12.3",
+    "sqlite": "3.45.1",
+    "so": "Linux-6.8.0-142-generic-x86_64-with-glibc2.39",
+    "cpus": 4,
+    "nota": "medición local en SQLite de un único proceso; NO es una garantía de rendimiento productivo"
+  },
+  "resultados": [
+    {
+      "etiqueta": "dataset original",
+      "entradas_espera": 40,
+      "primer_elegible": {
+        "ejecuciones": 100,
+        "mediana_ms": 0.195,
+        "p95_ms": 0.267,
+        "max_ms": 0.921
+      },
+      "informe_candidatos_completo": {
+        "ejecuciones": 20,
+        "mediana_ms": 0.46,
+        "p95_ms": 0.578,
+        "max_ms": 1.225
+      },
+      "lista_general_pagina_50": {
+        "ejecuciones": 20,
+        "mediana_ms": 1.042,
+        "p95_ms": 1.106,
+        "max_ms": 2.281
+      },
+      "primer_elegible_resultado": "PAC-022",
+      "plan_primer_elegible": [
+        "SEARCH e USING INDEX ix_espera_cola (centro_id=? AND especialidad_codigo=? AND estado=?)",
+        "CORRELATED SCALAR SUBQUERY 1",
+        "SEARCH o USING COVERING INDEX sqlite_autoindex_ofertas_1 (cupo_id=? AND paciente_id=?)",
+        "CORRELATED SCALAR SUBQUERY 2",
+        "SEARCH ci USING INDEX ix_cita_paciente (paciente_id=? AND inicio<?)"
+      ]
+    },
+    {
+      "etiqueta": "5000 entradas sintéticas (1.500 con conflicto horario previo al primer elegible)",
+      "entradas_espera": 5040,
+      "primer_elegible": {
+        "ejecuciones": 100,
+        "mediana_ms": 2.123,
+        "p95_ms": 3.081,
+        "max_ms": 6.346
+      },
+      "informe_candidatos_completo": {
+        "ejecuciones": 20,
+        "mediana_ms": 79.078,
+        "p95_ms": 94.086,
+        "max_ms": 133.199
+      },
+      "lista_general_pagina_50": {
+        "ejecuciones": 20,
+        "mediana_ms": 41.417,
+        "p95_ms": 50.727,
+        "max_ms": 52.075
+      },
+      "primer_elegible_resultado": "PAC-022",
+      "plan_primer_elegible": [
+        "SEARCH e USING INDEX ix_espera_cola (centro_id=? AND especialidad_codigo=? AND estado=?)",
+        "CORRELATED SCALAR SUBQUERY 1",
+        "SEARCH o USING COVERING INDEX sqlite_autoindex_ofertas_1 (cupo_id=? AND paciente_id=?)",
+        "CORRELATED SCALAR SUBQUERY 2",
+        "SEARCH ci USING INDEX ix_cita_paciente (paciente_id=? AND inicio<?)"
+      ],
+      "entradas_cardiologia_cen01": 3620,
+      "citas_con_conflicto_sintetico": 1500
+    }
+  ],
+  "estrategia": "Una consulta SQL con filtro centro+especialidad+vigente, NOT EXISTS (oferta previa) y NOT EXISTS (cita solapada), ORDER BY prioridad_rank, fecha_ingreso, id LIMIT 1, apoyada en ix_espera_cola (centro, especialidad, estado, rank, fecha, id) e ix_cita_paciente."
+}

@@ -1,0 +1,13 @@
+# Servicio y volumen con nombres específicos de Cupo360; publica solo en loopback (use un proxy inverso si desea exponerlo).
+services:
+  cupo360-app:
+    build: .
+    container_name: cupo360-app
+    ports:
+      - "127.0.0.1:8360:8360"
+    volumes:
+      - cupo360_data:/data
+    restart: unless-stopped
+volumes:
+  cupo360_data:
+    name: cupo360_data
