@@ -3,7 +3,7 @@
 > **ENTORNO DE DEMOSTRACIÓN · DATOS 100 % FICTICIOS.** Solución al Problema 1 «No-show: cupos que no se pierden» (AI Build Day). No es un producto oficial de ninguna institución ni usa su identidad visual.
 
 ## Demo desplegada
-**https://cupo360.ferzamedia.com** — verificada el 22-12-2026 (HTTPS, `/api/health` responde `ok`). Entorno de demostración con datos ficticios, **sin login real y con estado compartido**: cualquier visitante puede operar la agenda y avanzar el reloj, por lo que el estado puede diferir del inicial descrito en §25 (ver cómo restaurarlo allí).
+**https://cupo360.ferzamedia.com** — verificada el 23-12-2026 (HTTPS, `/api/health` responde `ok`). Entorno de demostración con datos ficticios y **sin login real**. Cada visita trabaja sobre su propia copia de los datos (ver §27); «Empezar de nuevo» crea otra copia.
 
 ## 1. Qué es
 Aplicación full-stack (FastAPI + SQLite + React) con dos módulos:

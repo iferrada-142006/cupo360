@@ -8,3 +8,5 @@ node_modules/
 dist/
 entrega/
 .pytest_cache/
+dist_anterior/
+dist_anterior_redisenio/
