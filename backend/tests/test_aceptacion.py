@@ -47,7 +47,7 @@ def test_ca3_cancelacion_30_min_no_libera(client, SF):
     set_clock(SF, "2026-12-17 09:30:00")
     r = cancelar(client, "CIT-0068").json()   # 10:00 - 09:30 = 30 min
     assert r["libera_cupo"] is False and r["cupo_id"] is None
-    assert client.get("/api/cupos").json()["items"] == []
+    assert [c for c in client.get("/api/cupos").json()["items"] if c["origen"] == "cancelacion"] == []   # solo existen los 5 importados
     assert client.get("/api/ofertas").json()["items"] == []
 
 

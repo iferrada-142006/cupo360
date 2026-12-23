@@ -84,6 +84,7 @@ class Cita(Base):
     oferta_id: Mapped[int | None] = mapped_column(Integer, nullable=True)  # oferta aceptada que la originó
     cancelada_en: Mapped[datetime | None] = mapped_column(LocalDT, nullable=True)  # NULL en canceladas históricas
     creada_en: Mapped[datetime] = mapped_column(LocalDT)
+    motivo_cancelacion: Mapped[str | None] = mapped_column(String(30), nullable=True)
     __table_args__ = (
         ForeignKeyConstraint(["centro_id", "box"], ["boxes.centro_id", "boxes.codigo"]),
         CheckConstraint("estado IN ('agendada','confirmada','llego','atendida','cancelada','no_asistio')", name="ck_cita_estado"),
@@ -145,6 +146,7 @@ class Cupo(Base):
     liberado_en: Mapped[datetime] = mapped_column(LocalDT)
     estado: Mapped[str] = mapped_column(String(15), default="disponible")
     cita_reemplazo_id: Mapped[str | None] = mapped_column(ForeignKey("citas.id"), nullable=True)
+    origen: Mapped[str] = mapped_column(String(15), default="cancelacion")  # cancelacion | importada
     __table_args__ = (
         CheckConstraint("estado IN ('disponible','en_oferta','recuperado','sin_candidatos','expirado')", name="ck_cupo_estado"),
         Index("ix_cupo_estado", "estado", "inicio"),
@@ -211,6 +213,7 @@ class Recordatorio(Base):
     actor: Mapped[str] = mapped_column(String(40))
     canal: Mapped[str] = mapped_column(String(20), default="simulado")
     nota: Mapped[str | None] = mapped_column(Text, nullable=True)
+    resultado: Mapped[str | None] = mapped_column(String(15), nullable=True)  # vendra | no_vendra | no_contesta
 
 
 class DataIssue(Base):
@@ -254,8 +257,18 @@ TRIGGERS = [
 ]
 
 
+MIGRACIONES = [("citas", "motivo_cancelacion", "VARCHAR(30)"),
+               ("cupos", "origen", "VARCHAR(15) NOT NULL DEFAULT 'cancelacion'"),
+               ("recordatorios", "resultado", "VARCHAR(15)")]
+
+
 def create_all(engine):
     Base.metadata.create_all(engine)
+    with engine.begin() as c:  # migración aditiva para bases creadas por versiones anteriores
+        for tabla, col, tipo in MIGRACIONES:
+            cols = [r[1] for r in c.exec_driver_sql(f"PRAGMA table_info({tabla})")]
+            if col not in cols:
+                c.exec_driver_sql(f"ALTER TABLE {tabla} ADD COLUMN {col} {tipo}")
     with engine.begin() as c:
         for ddl in TRIGGERS:
             c.exec_driver_sql(ddl)

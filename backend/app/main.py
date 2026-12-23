@@ -17,6 +17,8 @@ from .models import Cita, CitaEvento, Cupo, Oferta, OfertaEvento, Perfil, Especi
 from .services import agenda as svc_agenda, recovery, waitlist, risk, reminders, dashboard
 from .services.common import ESTADOS_ACTIVOS
 from .lab import analytics, simulator
+from .sesiones import Sesiones
+from . import routes_extra
 
 log = logging.getLogger("cupo360")
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
@@ -25,6 +27,7 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name
 class TransicionIn(BaseModel):
     estado: str
     nota: str | None = Field(None, max_length=300)
+    motivo: str | None = None   # solo cancelaciones: enfermedad | trabajo_estudio | transporte | ya_se_atendio | error_agenda | otro | no_lo_dijo
 
 class CitaIn(BaseModel):
     inicio: datetime
@@ -79,8 +82,14 @@ def create_app(db_path: str | None = None) -> FastAPI:
         log.exception("Error no controlado")
         return JSONResponse({"error": "error_interno", "mensaje": "Error interno inesperado."}, status_code=500)
 
-    def db():
-        s = SF()
+    sesiones = Sesiones(config.DB_PATH if not db_path else Path(db_path)) if (db_path or str(config.DB_PATH)) != ":memory:" else None
+
+    def db(x_sesion: str | None = Header(None)):
+        if x_sesion and sesiones and sesiones.existe(x_sesion):
+            _, SFx = sesiones.obtener(x_sesion)   # copia de datos propia de esta visita
+        else:
+            SFx = SF
+        s = SFx()
         try:
             yield s
             s.commit()
@@ -130,12 +139,13 @@ def create_app(db_path: str | None = None) -> FastAPI:
              "estado": c.estado, "origen": c.origen, "cita_original_id": c.cita_original_id, "oferta_id": c.oferta_id,
              "cancelada_en": c.cancelada_en.isoformat(sep=" ") if c.cancelada_en else None,
              "riesgo": {"marca": bool(r and r["marca_riesgo"]), "inasistencias": r["inasistencias"] if r else 0,
-                        "fechas": r["fechas"] if r else [], "explicacion": r["explicacion"] if r else "Sin inasistencias en 90 días."},
-             "acciones": svc_agenda.acciones_disponibles(c, now)}
+                        "fechas": r["fechas"] if r else [], "frase": r["frase"] if r else risk.frase(0, []), "explicacion": r["explicacion"] if r else "Sin inasistencias en 90 días."},
+             "acciones": svc_agenda.acciones_disponibles(c, now), "acciones_ui": svc_agenda.acciones_ui(c, now),
+             "motivo_cancelacion": c.motivo_cancelacion}
         if c.estado == "cancelada":
-            d["cupo"] = ({"id": cu.id, "estado": cu.estado, "cita_reemplazo_id": cu.cita_reemplazo_id} if cu else None)
-            d["elegibilidad_cupo"] = ("verificada: cupo liberado" if cu else
-                                      "indeterminada (cancelación histórica sin hora)" if c.cancelada_en is None else "no libera cupo (< 60 min)")
+            d["cupo"] = ({"id": cu.id, "estado": cu.estado, "cita_reemplazo_id": cu.cita_reemplazo_id, "origen": cu.origen} if cu else None)
+            d["elegibilidad_cupo"] = (("liberado (cancelada antes de usar Cupo360)" if cu.origen == "importada" else "verificada: cupo liberado") if cu else
+                                      "no libera cupo (< 60 min o ya había empezado)" if c.cancelada_en is not None or c.inicio <= now else "indeterminada (cancelación histórica sin hora)")
         return d
 
     from fastapi import APIRouter
@@ -155,7 +165,7 @@ def create_app(db_path: str | None = None) -> FastAPI:
         return {"ahora": clock.now(s).isoformat(sep=" "), "zona_horaria": config.TZ_NAME, "entorno": "DEMOSTRACIÓN", "datos": "100 % ficticios"}
 
     @r.post("/reloj/avanzar")
-    def reloj_avanzar(b: RelojIn, c=Depends(ctx_w)):
+    def reloj_avanzar(b: RelojIn, c=Depends(escritura)):
         if (b.minutos is None) == (b.hasta is None):
             raise DomainError("parametros_reloj", "Indique 'minutos' o 'hasta' (exactamente uno).", status=400)
         lock_write(c["s"])
@@ -206,9 +216,13 @@ def create_app(db_path: str | None = None) -> FastAPI:
 
     @r.post("/citas/{cita_id}/transicion")
     def transicion(cita_id: str, b: TransicionIn, c=Depends(escritura)):
-        res = svc_agenda.transicionar(c["s"], cita_id, b.estado, c["perfil"].id, c["now"], b.nota)
+        res = svc_agenda.transicionar(c["s"], cita_id, b.estado, c["perfil"].id, c["now"], b.nota, b.motivo)
         log.info("Transición %s: %s→%s por %s", cita_id, res["estado_anterior"], res["estado_nuevo"], c["perfil"].id)
         return res
+
+    @r.post("/citas/{cita_id}/llegada")
+    def llegada(cita_id: str, c=Depends(escritura)):
+        return svc_agenda.registrar_llegada(c["s"], cita_id, c["perfil"].id, c["now"])
 
     @r.post("/citas", status_code=201)
     def crear(b: CitaIn, c=Depends(escritura)):
@@ -224,7 +238,7 @@ def create_app(db_path: str | None = None) -> FastAPI:
                 "especialidad_oficial": esp[cu.especialidad_codigo].nombre_oficial, "profesional_id": cu.profesional_id, "box": cu.box,
                 "inicio": cu.inicio.isoformat(sep=" "), "fin": cu.fin.isoformat(sep=" "), "liberado_en": cu.liberado_en.isoformat(sep=" "),
                 "minutos_disponibles": max(0, int((cu.inicio - now).total_seconds() // 60)), "estado": cu.estado,
-                "cita_reemplazo_id": cu.cita_reemplazo_id, "n_ofertas": len(ofertas),
+                "cita_reemplazo_id": cu.cita_reemplazo_id, "n_ofertas": len(ofertas), "origen": cu.origen,
                 "oferta_pendiente": ({"id": pend.id, "paciente_id": pend.paciente_id} if pend else None)}
 
     def oferta_dict(o: Oferta):
@@ -349,6 +363,12 @@ def create_app(db_path: str | None = None) -> FastAPI:
     def lab_sim(b: SimIn, c=Depends(ctx)):
         return simulator.simular(c["s"], b.escenarios, b.valor_hora)
 
+    @r.get("/sesion")
+    def sesion_info(x_sesion: str | None = Header(None)):
+        return {"id": x_sesion if (x_sesion and sesiones and sesiones.existe(x_sesion)) else None, "aislada": bool(x_sesion and sesiones and sesiones.existe(x_sesion)),
+                "nota": "Cada visita trabaja sobre su propia copia de los datos. «Empezar de nuevo» crea otra copia; no se borra ningún registro."}
+
+    routes_extra.registrar(r, Depends(ctx), Depends(escritura), tick, esp_cache, db, sesiones)
     app.include_router(r)
 
     dist = config.FRONTEND_DIST

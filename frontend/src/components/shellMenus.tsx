@@ -8,12 +8,12 @@ import { ConfirmDialog } from './overlays'
 import { useApp } from './ui'
 import { fmtLargo, perfilCorto } from '../lib/fmt'
 
-export function ProfileMenu({ dark }: { dark?: boolean }) {
+export function ProfileMenu({ dark, compact }: { dark?: boolean; compact?: boolean }) {
   const { perfil, perfiles, setPerfil } = useApp()
   return (
     <Menu.Root>
       <Menu.Trigger asChild>
-        <button type="button" className={cx('flex h-10 items-center gap-2 rounded-control border px-3 max-md:min-h-[44px] max-md:w-full', dark ? 'border-white/20 text-white hover:bg-white/10' : 'border-linea bg-superficie text-tinta hover:bg-fondo')} aria-label={`Perfil simulado ${perfil ? perfilCorto(perfil.nombre) : 'cargando'}. Cambiar perfil`}>
+        <button type="button" className={cx('flex items-center gap-2 rounded-control border px-3 max-md:min-h-[44px] max-md:w-full', compact ? 'h-8 text-xs' : 'h-10', dark ? 'border-white/20 text-white hover:bg-white/10' : 'border-linea bg-superficie text-tinta hover:bg-fondo')} aria-label={`Perfil simulado ${perfil ? perfilCorto(perfil.nombre) : 'cargando'}. Cambiar perfil`}>
           <UserRound className="h-4 w-4 shrink-0" aria-hidden />
           <span className="flex flex-col items-start leading-tight"><span className={cx('text-xs', dark ? 'text-petroleo-texto' : 'text-tinta-2')}>Perfil simulado{' '}</span><span className="text-sm font-semibold">{perfil ? perfilCorto(perfil.nombre) : '…'}</span></span>
           <ChevronDown className="ml-auto h-4 w-4 shrink-0" aria-hidden />

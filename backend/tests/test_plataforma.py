@@ -47,14 +47,14 @@ def test_persistencia_tras_reinicio(tmp_path):
 
 def test_panel_denominador_cero(client):
     p = client.get("/api/panel").json()
-    assert p["tasa_recuperacion"]["valor"] is None and "No aplica" in p["tasa_recuperacion"]["texto"]
+    assert p["tasa_recuperacion"]["valor"] == 0.0   # 5 cupos importados liberados, ninguno recuperado aún
     assert all(e["tasa_recuperacion"] is None for e in p["por_especialidad"] if e["liberados"] == 0)
 
 
 def test_panel_cancelaciones_vs_cupos(client):
     cancelar(client, "CIT-0068")
     p = client.get("/api/panel").json()["indicadores"]
-    assert p["cancelaciones"] == 6 and p["cupos_liberados_verificados"] == 1 and p["cancelaciones_sin_hora"] == 5
+    assert p["cancelaciones"] == 6 and p["cupos_liberados_verificados"] == 6 and p["cancelaciones_sin_hora"] == 5
 
 
 def test_aceptacion_concurrente_una_sola_cita(tmp_path):

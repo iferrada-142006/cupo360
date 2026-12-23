@@ -20,6 +20,35 @@ ETIQUETA = {"confirmada": "Confirmar", "llego": "Registrar llegada", "atendida":
             "cancelada": "Cancelar", "no_asistio": "Registrar inasistencia"}
 
 
+MOTIVOS_CANCELACION = {
+    "enfermedad": "Enfermedad", "trabajo_estudio": "Trabajo o estudio", "transporte": "Transporte",
+    "ya_se_atendio": "Ya se atendió", "error_agenda": "Error de agenda", "otro": "Otro", "no_lo_dijo": "No lo dijo"}
+
+
+def acciones_ui(c: Cita, now: datetime) -> dict:
+    """Tabla única de acciones de un clic (principal + secundaria) según estado y momento."""
+    mismo_dia = c.inicio.date() == now.date()
+    ya_empezo = now >= c.inicio
+    P = lambda a, e: {"accion": a, "etiqueta": e}  # noqa
+    if c.estado == "agendada":
+        if ya_empezo:
+            return {"principal": P("llego", "Llegó"), "secundaria": P("no_asistio", "No asistió")}
+        if mismo_dia:
+            return {"principal": P("llego", "Llegó"), "secundaria": P("cancelar", "Cancelar"), "tambien": P("confirmar", "Confirmar")}
+        if c.inicio.date() - now.date() == timedelta(days=1):
+            return {"principal": P("confirmar", "Confirmar"), "secundaria": P("cancelar", "Cancelar")}
+        return {"principal": P("confirmar", "Confirmar"), "secundaria": P("cancelar", "Cancelar")}
+    if c.estado == "confirmada":
+        if ya_empezo:
+            return {"principal": P("llego", "Llegó"), "secundaria": P("no_asistio", "No asistió")}
+        if mismo_dia:
+            return {"principal": P("llego", "Llegó"), "secundaria": P("cancelar", "Cancelar")}
+        return {"principal": None, "secundaria": P("cancelar", "Cancelar")}
+    if c.estado == "llego":
+        return {"principal": P("atendida", "Atendida"), "secundaria": None}
+    return {"principal": P("ver", "Ver detalle"), "secundaria": None}
+
+
 def acciones_disponibles(c: Cita, now: datetime) -> list[dict]:
     """Acciones que la UI puede mostrar: R1 + condiciones temporales."""
     out = []
@@ -29,6 +58,8 @@ def acciones_disponibles(c: Cita, now: datetime) -> list[dict]:
         if nuevo == "no_asistio" and now < c.inicio:
             continue
         if nuevo == "cancelada" and now >= c.inicio:
+            continue
+        if nuevo == "llego" and c.inicio.date() != now.date():
             continue
         out.append({"estado": nuevo, "etiqueta": ETIQUETA[nuevo]})
     return out
@@ -50,8 +81,10 @@ def get_cita(s: Session, cita_id: str) -> Cita:
     return c
 
 
-def transicionar(s: Session, cita_id: str, nuevo: str, actor: str, now: datetime, nota: str | None = None) -> dict:
+def transicionar(s: Session, cita_id: str, nuevo: str, actor: str, now: datetime, nota: str | None = None, motivo: str | None = None) -> dict:
     lock_write(s)
+    if motivo is not None and motivo not in MOTIVOS_CANCELACION:
+        raise DomainError("motivo_invalido", f"Motivo de cancelación inválido '{motivo}'.", validos=sorted(MOTIVOS_CANCELACION))
     c = get_cita(s, cita_id)
     anterior = c.estado
     if nuevo not in TRANSICIONES:
@@ -64,6 +97,8 @@ def transicionar(s: Session, cita_id: str, nuevo: str, actor: str, now: datetime
     if nuevo == "no_asistio" and now < c.inicio:
         raise DomainError("inasistencia_anticipada",
                           f"No se puede registrar inasistencia antes de la hora de inicio ({fmt_dt(c.inicio)}); la hora actual es {fmt_dt(now)}.")
+    if nuevo == "llego" and c.inicio.date() != now.date():
+        raise DomainError("llegada_otro_dia", f"Solo se registra la llegada el mismo día de la hora ({fmt_dt(c.inicio)}); hoy es {now:%d-%m-%Y}.")
     res: dict = {"cita_id": cita_id, "estado_anterior": anterior, "estado_nuevo": nuevo, "libera_cupo": False, "cupo_id": None}
     if nuevo == "cancelada":
         if now >= c.inicio:
@@ -71,7 +106,8 @@ def transicionar(s: Session, cita_id: str, nuevo: str, actor: str, now: datetime
         ev = evaluar_liberacion(c.inicio, now)
         res.update(ev)
         c.cancelada_en = now
-        nota = (nota + " | " if nota else "") + ev["motivo"]
+        c.motivo_cancelacion = motivo or "no_lo_dijo"
+        nota = (nota + " | " if nota else "") + f"Motivo: {MOTIVOS_CANCELACION[c.motivo_cancelacion]} | " + ev["motivo"]
     c.estado = nuevo
     s.add(CitaEvento(cita_id=cita_id, estado_anterior=anterior, estado_nuevo=nuevo, ocurrido_en=now, actor=actor, nota=nota))
     if nuevo == "cancelada" and res["libera_cupo"]:
@@ -83,6 +119,19 @@ def transicionar(s: Session, cita_id: str, nuevo: str, actor: str, now: datetime
         res["cupo_id"] = cupo.id
     s.flush()
     return res
+
+
+def registrar_llegada(s: Session, cita_id: str, actor: str, now: datetime) -> dict:
+    """«Llegó» en un clic: si la cita está agendada registra confirmada + llego como dos transiciones en una sola operación."""
+    lock_write(s)
+    c = get_cita(s, cita_id)
+    pasos = []
+    if c.estado == "llego":
+        return {"cita_id": cita_id, "estado_nuevo": "llego", "transiciones": [], "repetida": True}
+    if c.estado == "agendada":
+        pasos.append(transicionar(s, cita_id, "confirmada", actor, now, "Confirmada al registrar la llegada"))
+    pasos.append(transicionar(s, cita_id, "llego", actor, now))
+    return {"cita_id": cita_id, "estado_nuevo": "llego", "transiciones": [(p["estado_anterior"], p["estado_nuevo"]) for p in pasos], "repetida": False}
 
 
 def verificar_solapes(s: Session, *, centro_id, box, profesional_id, paciente_id, inicio, fin, excluir: str | None = None):

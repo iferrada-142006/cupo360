@@ -3,6 +3,7 @@ from . import config
 from .db import make_engine, make_session_factory
 from .models import create_all
 from .importer import run_import
+from .services.importadas import liberar_importadas
 
 
 def init_db(path: str | None = None):
@@ -14,4 +15,5 @@ def init_db(path: str | None = None):
     SF = make_session_factory(engine)
     with SF.begin() as s:
         res = run_import(s)
+        liberar_importadas(s)
     return engine, SF, res

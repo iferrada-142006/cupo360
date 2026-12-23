@@ -8,6 +8,7 @@ from datetime import datetime, timedelta
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 from .. import config
+from .common import fecha_larga, lista_es
 
 
 def _window(now: datetime):
@@ -43,7 +44,16 @@ def risk_map(s: Session, now: datetime, paciente: str | None = None) -> dict[str
         o["marca_riesgo"] = o["inasistencias"] >= config.RISK_MIN_NOSHOWS
         o["ventana"] = {"desde": ini, "hasta": fin, "limites_incluidos": True}
         o["explicacion"] = _explain(o)
+        o["frase"] = frase(o["inasistencias"], o["fechas"])
     return out
+
+
+def frase(n: int, fechas: list[str]) -> str:
+    """Texto para personas: «Faltó 2 veces en los últimos 90 días: 5 de octubre y 20 de noviembre»."""
+    if not n:
+        return f"No faltó a ninguna hora en los últimos {config.RISK_WINDOW_DAYS} días."
+    veces = "1 vez" if n == 1 else f"{n} veces"
+    return f"Faltó {veces} en los últimos {config.RISK_WINDOW_DAYS} días: {lista_es([fecha_larga(f) for f in fechas])}."
 
 
 def _explain(o):
@@ -58,4 +68,5 @@ def risk_for(s: Session, paciente: str, now: datetime) -> dict:
     return risk_map(s, now, paciente).get(paciente) or {
         "paciente_id": paciente, "inasistencias": 0, "fechas": [], "fuentes": [], "marca_riesgo": False,
         "ventana": {"desde": ini, "hasta": fin, "limites_incluidos": True},
-        "explicacion": f"Sin inasistencias en los últimos {config.RISK_WINDOW_DAYS} días; sin marca."}
+        "explicacion": f"Sin inasistencias en los últimos {config.RISK_WINDOW_DAYS} días; sin marca.",
+        "frase": frase(0, [])}

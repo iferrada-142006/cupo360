@@ -58,16 +58,18 @@ def test_r2_no_show_no_libera_ni_es_anticipado(client, SF):
     assert r.status_code == 422 and r.json()["error"] == "inasistencia_anticipada"
     set_clock(SF, "2026-12-17 10:05:00")
     r = client.post("/api/citas/CIT-0068/transicion", json={"estado": "no_asistio"}, headers=SEC).json()
-    assert r["libera_cupo"] is False and client.get("/api/cupos").json()["items"] == []
+    assert r["libera_cupo"] is False and all(c["cita_origen_id"] != "CIT-0068" for c in client.get("/api/cupos").json()["items"])
 
 
 def test_r2_canceladas_historicas_indeterminadas(client):
     items = client.get("/api/agenda?fecha=2026-12-16&estado=cancelada").json()["items"] + \
         client.get("/api/agenda?fecha=2026-12-17&estado=cancelada").json()["items"] + client.get("/api/agenda?fecha=2026-12-18&estado=cancelada").json()["items"]
     assert len(items) == 5
-    assert all(i["cancelada_en"] is None and i["cupo"] is None and "indeterminada" in i["elegibilidad_cupo"] for i in items)
+    # Hallazgo 1: las 5 canceladas importadas empiezan >= 60 min después de la referencia → cupos liberados (origen «importada»)
+    assert all(i["cancelada_en"] is None and i["cupo"] is not None and i["cupo"]["origen"] == "importada" for i in items)
+    assert sorted(i["id"] for i in items) == ["CIT-0052", "CIT-0092", "CIT-0097", "CIT-0146", "CIT-0148"]
     p = client.get("/api/panel").json()
-    assert p["indicadores"]["cupos_liberados_verificados"] == 0 and p["indicadores"]["cancelaciones_sin_hora"] == 5
+    assert p["indicadores"]["cupos_liberados_verificados"] == 5 and p["indicadores"]["cancelaciones_sin_hora"] == 5
 
 
 def test_r2_no_cancela_cita_iniciada(client, SF):
@@ -93,7 +95,7 @@ def test_r5_aceptacion_crea_reemplazo_trazable(client):
     assert espera and espera[0]["cita_asignada_id"] == nueva["id"]
     assert client.get(f"/api/cupos/{cupo}").json()["estado"] == "recuperado"
     p = client.get("/api/panel").json()
-    assert p["indicadores"]["cupos_recuperados"] == 1 and p["tasa_recuperacion"]["valor"] == 1.0
+    assert p["indicadores"]["cupos_recuperados"] == 1 and p["tasa_recuperacion"]["valor"] == round(1 / 6, 4)
     assert p["capacidad"]["slots_agenda_original"] == 153   # el reemplazo no suma capacidad
 
 
@@ -135,7 +137,7 @@ def test_r5_cupo_expira_sin_inventar_respuesta(client, SF):
     cupo = _cupo(client)
     oid = client.post(f"/api/cupos/{cupo}/recuperacion", headers=SEC).json()["oferta_id"]
     r = client.post("/api/reloj/avanzar", json={"hasta": "2026-12-17 10:00:00"}, headers=SEC).json()
-    assert r["cupos_expirados"] == 1
+    assert r["cupos_expirados"] == 2   # CIT-0068 (10:00) y el cupo importado de CIT-0052 (09:00)
     d = client.get(f"/api/cupos/{cupo}").json()
     assert d["estado"] == "expirado" and d["ofertas"][0]["estado"] == "expirada" and d["ofertas"][0]["respuesta"] is None
     r = client.post(f"/api/ofertas/{oid}/respuesta", json={"respuesta": "acepta"}, headers=SEC)
