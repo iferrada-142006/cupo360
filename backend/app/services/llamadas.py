@@ -59,11 +59,12 @@ def _otros_motivo(c: dict) -> str:
 
 
 def info_cupo(s: Session, cu: Cupo, now: datetime, esp_nombres: dict, completo=True) -> dict:
-    cands = waitlist.candidatos(s, cu)
-    elegibles = [c for c in cands if c["elegible"]]
+    """Una «hora por llenar». Usa una vista acotada de candidatos (consultas con LIMIT): el costo no crece con el tamaño de la lista de espera."""
+    rc = waitlist.resumen_candidatos(s, cu, n_elegibles=4, max_excluidos=20, con_excluidos=completo)
+    elegibles = rc["elegibles"]
     pend = s.scalars(select(Oferta).where(Oferta.cupo_id == cu.id, Oferta.estado == "pendiente")).first()
     previas = s.scalars(select(Oferta).where(Oferta.cupo_id == cu.id).order_by(Oferta.id)).all()
-    pendiente_cand = next((c for c in cands if pend and c["paciente_id"] == pend.paciente_id), None)
+    pendiente_cand = ({"paciente_id": pend.paciente_id, "prioridad": pend.prioridad_snapshot, "fecha_ingreso": pend.fecha_ingreso_snapshot} if pend else None)
     cola_para_motivo = ([pendiente_cand] if pendiente_cand else []) + elegibles
     nombre = esp_nombres[cu.especialidad_codigo]
     persona = pend.paciente_id if pend else (elegibles[0]["paciente_id"] if elegibles else None)
@@ -74,7 +75,7 @@ def info_cupo(s: Session, cu: Cupo, now: datetime, esp_nombres: dict, completo=T
         "cuando": _cuando(cu.inicio, now), "minutos_restantes": int((cu.inicio - now).total_seconds() // 60),
         "titulo": f"{nombre}, {dia_rel(cu.inicio, now) if dia_rel(cu.inicio, now) in ('hoy', 'mañana') else dia_rel(cu.inicio, now)} a las {hora(cu.inicio)}, box {cu.box}",
         "plazo": _horas_restantes(cu.inicio, now),
-        "personas_pueden": len(elegibles) + (1 if pendiente_cand else 0),
+        "personas_pueden": rc["n_elegibles"] + (1 if pendiente_cand else 0),
         "persona": persona, "oferta_pendiente": ({"id": pend.id, "paciente_id": pend.paciente_id, "generada_en": pend.generada_en.isoformat(sep=" "),
                                                   "prioridad": pend.prioridad_snapshot, "fecha_ingreso": pend.fecha_ingreso_snapshot} if pend else None),
         "por_que": _por_que(cola_para_motivo, nombre),
@@ -85,8 +86,8 @@ def info_cupo(s: Session, cu: Cupo, now: datetime, esp_nombres: dict, completo=T
         sig = elegibles if pend else elegibles[1:]
         d["siguientes"] = [{"paciente_id": c["paciente_id"], "prioridad": c["prioridad"], "fecha_ingreso": c["fecha_ingreso"],
                             "razon": f"Prioridad {c['prioridad']}, espera desde el {fecha_larga(c['fecha_ingreso'])}."} for c in sig[:3]]
-        d["no_pueden"] = [{"paciente_id": c["paciente_id"], "motivo": _otros_motivo(c), "codigo": c["motivo_codigo"]}
-                          for c in cands if not c["elegible"] and c["motivo_codigo"] not in ("oferta_pendiente", "no_vigente")]
+        d["no_pueden"] = [{"paciente_id": c["paciente_id"], "motivo": _otros_motivo(c), "codigo": c["motivo_codigo"]} for c in rc["excluidos"]]
+        d["no_pueden_total"] = rc["n_excluidos"]   # la lista trae como máximo 20; este es el total real
         d["tipicas"] = esperar.llamadas_tipicas(s, cu.especialidad_codigo, nombre)
         if not persona:
             d["sin_nadie"] = ("Nadie de la lista de espera puede tomar esta hora." if not d["no_pueden"] else
@@ -110,7 +111,7 @@ def _cita_por_confirmar(c: Cita, rm: dict, ultimo: Recordatorio | None, intentos
             "profesional_id": c.profesional_id, "box": c.box, "estado": c.estado, "marca_riesgo": marca, "motivo": why,
             "limite_util": limite.isoformat(sep=" ") if limite > now else None,
             "limite_texto": (f"Si avisa antes de las {hora(limite)}, alcanzas a ofrecer su hora." if limite > now and limite.date() == now.date()
-                             else f"Si avisa antes de {_cuando(limite, now)}, alcanzas a ofrecer su hora." if limite > now
+                             else f"Si avisa antes de {_cuando(limite, now).replace('el ', 'del ', 1) if _cuando(limite, now).startswith('el ') else _cuando(limite, now)}, alcanzas a ofrecer su hora." if limite > now
                              else "Ya casi es la hora: si no viene, igual conviene saberlo."),
             "ultimo_intento": ({"en": ultimo.registrado_en.isoformat(sep=" "), "resultado": ultimo.resultado} if ultimo and ultimo.resultado == "no_contesta" else None),
             "intentos": intentos}
@@ -149,8 +150,13 @@ def por_confirmar(s: Session, now: datetime, dias: int = 2) -> dict:
         n = len(cs)
         txt = None
         if n > 1:
-            dias_t = sorted({dia_rel(c.inicio, now) for c in cs}, key=lambda x: x)
-            txt = f"Tiene {n} horas entre {' y '.join(dias_t)}. Confírmalas todas juntas."
+            dias_t = []
+            for c in sorted(cs, key=lambda c: c.inicio):
+                d = dia_rel(c.inicio, now)
+                if d not in dias_t:
+                    dias_t.append(d)
+            donde = dias_t[0] if len(dias_t) == 1 else f"{dias_t[0]} y {dias_t[-1]}" if len(dias_t) == 2 else f"{dias_t[0]} y {dias_t[-1]}"
+            txt = f"Tiene {n} horas {'' if len(dias_t) == 1 else 'entre '}{donde}. Confírmalas todas juntas."
         out.append({"paciente_id": pac, "citas": filas, "marca_riesgo": marca, "texto_grupo": txt, "frase_historial": esperar.frase_historial(s, pac, now),
                     "proxima": cs[0].inicio.isoformat(sep=" ")})
     out.sort(key=lambda g: (not g["marca_riesgo"], g["proxima"], g["paciente_id"]))

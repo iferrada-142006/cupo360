@@ -30,6 +30,9 @@ def acciones_ui(c: Cita, now: datetime) -> dict:
     mismo_dia = c.inicio.date() == now.date()
     ya_empezo = now >= c.inicio
     P = lambda a, e: {"accion": a, "etiqueta": e}  # noqa
+    if c.estado in ("agendada", "confirmada") and ya_empezo and not mismo_dia:
+        # Hallazgo 4: «Llegó» solo existe el mismo día; una hora de un día anterior sin resolver solo admite registrar la inasistencia.
+        return {"principal": P("no_asistio", "No asistió"), "secundaria": None}
     if c.estado == "agendada":
         if ya_empezo:
             return {"principal": P("llego", "Llegó"), "secundaria": P("no_asistio", "No asistió")}

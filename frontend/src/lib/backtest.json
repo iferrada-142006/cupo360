@@ -1,0 +1,67 @@
+{
+  "nivel": 0.8,
+  "desde": "2026-10-19",
+  "hasta": "2026-12-14",
+  "cobertura": 1.0,
+  "dias_evaluados": 34,
+  "amplitud_media": 1.47,
+  "semanas": [
+    {
+      "semana": "2026-10-19",
+      "dias": 3,
+      "dentro": 3,
+      "cobertura": 1.0
+    },
+    {
+      "semana": "2026-10-26",
+      "dias": 4,
+      "dentro": 4,
+      "cobertura": 1.0
+    },
+    {
+      "semana": "2026-11-02",
+      "dias": 4,
+      "dentro": 4,
+      "cobertura": 1.0
+    },
+    {
+      "semana": "2026-11-09",
+      "dias": 5,
+      "dentro": 5,
+      "cobertura": 1.0
+    },
+    {
+      "semana": "2026-11-16",
+      "dias": 3,
+      "dentro": 3,
+      "cobertura": 1.0
+    },
+    {
+      "semana": "2026-11-23",
+      "dias": 4,
+      "dentro": 4,
+      "cobertura": 1.0
+    },
+    {
+      "semana": "2026-11-30",
+      "dias": 4,
+      "dentro": 4,
+      "cobertura": 1.0
+    },
+    {
+      "semana": "2026-12-07",
+      "dias": 5,
+      "dentro": 5,
+      "cobertura": 1.0
+    },
+    {
+      "semana": "2026-12-14",
+      "dias": 2,
+      "dentro": 2,
+      "cobertura": 1.0
+    }
+  ],
+  "cobertura_dias_informativos": 1.0,
+  "dias_informativos": 22,
+  "nota": "Mide qué tan bien funciona el método de «Qué esperar» mirando hacia atrás: para cada día laboral de las semanas del 19-oct al 14-dic-2026 con resultados en el historial, se calculó el rango del 80 % usando solo resultados anteriores a ese día (desde el 1 de octubre) y se comprobó si las ausencias reales cayeron dentro. Límites: el historial de 6 meses es una muestra pequeña (en promedio 2.5 citas con resultado por día evaluado), no es la agenda completa de este centro (el rango se calcula aquí para esas pocas citas, no para las ~50 de un día real) y en 12 de 34 días el rango resultó trivial (0 hasta todas las citas), lo que infla la cobertura; incluso en los demás el rango abarca en promedio 70% de las citas del día, así que acertar es fácil con tan pocas citas. Los días 16-dic en adelante no tienen historial y no se evalúan. Es una verificación de orden de magnitud, no una garantía."
+}

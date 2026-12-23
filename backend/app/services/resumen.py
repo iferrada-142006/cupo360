@@ -56,7 +56,7 @@ def resumen(s: Session, now: datetime, alcance="semana", desde=None, hasta=None)
     nl, nr, npf = len(liberadas), len(recuperadas), len(perdidas)
     if nl:
         frase = (f"Se {'liberó 1 hora' if nl == 1 else f'liberaron {nl} horas'} {'' if alcance == 'todo' else ('esta semana' if alcance == 'semana' else 'hoy')}. "
-                 f"{'Se recuperó 1' if nr == 1 else f'Se recuperaron {nr}'} y quedan {len(por_ofrecer)} por ofrecer.").replace("  ", " ")
+                 f"{'Se recuperó 1' if nr == 1 else f'Se recuperaron {nr}'} y quedan {len(por_ofrecer)} por ofrecer.").replace("  ", " ").replace(" .", ".")
     else:
         frase = "En este período no se liberó ninguna hora."
     motivos = s.execute(text("""SELECT COALESCE(motivo_cancelacion,'sin_dato') m, COUNT(*) n FROM citas WHERE estado='cancelada' AND substr(inicio,1,10) BETWEEN :d AND :h GROUP BY m ORDER BY n DESC"""), p).all()

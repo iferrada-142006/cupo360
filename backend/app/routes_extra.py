@@ -81,11 +81,12 @@ def registrar(r, ctx, escritura, tick, esp_cache, db, sesiones):
             out.update(libera_cupo=False, personas_pueden=0, frase="Esta hora ya no se puede cancelar.")
             return out
         fake = type("C", (), {"centro_id": x.centro_id, "especialidad_codigo": x.especialidad_codigo, "inicio": x.inicio, "fin": x.fin, "id": -1})()
-        el = [k for k in waitlist.candidatos(s, fake) if k["elegible"]]
-        out["personas_pueden"] = len(el)
+        rc = waitlist.resumen_candidatos(s, fake, n_elegibles=1, con_excluidos=False)   # consultas con LIMIT: no recorre toda la lista
+        el, n_el = rc["elegibles"], rc["n_elegibles"]
+        out["personas_pueden"] = n_el
         out["primera"] = el[0]["paciente_id"] if el else None
         if ev["libera_cupo"]:
-            out["frase"] = (f"La hora queda libre. Hay {len(el)} {'persona que podría' if len(el) == 1 else 'personas que podrían'} tomarla." if el
+            out["frase"] = (f"La hora queda libre. Hay {n_el} {'persona que podría' if n_el == 1 else 'personas que podrían'} tomarla." if el
                             else "La hora queda libre, pero nadie de la lista de espera puede tomarla.")
         else:
             out["frase"] = "Falta muy poco para ofrecer esta hora a otra persona. Quedará como hora perdida."

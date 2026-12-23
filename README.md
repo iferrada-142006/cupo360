@@ -179,3 +179,44 @@ Se rediseñó solo el frontend (sistema de diseño propio, línea de tiempo en l
 7. **Cupo360 Lab:** estimación bayesiana (PAC-052 con IC 95 %) y simulador de escenarios.
 8. **Caso CIT-0088** (Dermatología 11:00): al cancelar, **PAC-061** primero; **PAC-060** excluido por tener CIT-0086 a la misma hora.
 9. «Avanzar reloj» permite mostrar expiración de cupos y R2 (p. ej. a 17-12 09:30 una cancelación de CIT-0068 no libera cupo).
+
+## 27. Versión final (rama `version-final`)
+
+Última iteración: la secretaria puede usar Cupo360 desde el primer minuto sin capacitación, y la jefa entiende qué se perdió, por qué y qué decidir.
+
+### Navegación (7 → 4 pantallas) y ayuda dentro de la plataforma
+| Pantalla | Quién | Qué resuelve |
+|---|---|---|
+| **Hoy** | Secretaria | «Ahora te toca» (≤ 3 tareas con motivo y plazo), «Qué esperar» del día y la agenda (columna por profesional; vista Lista). Absorbe la antigua Agenda. |
+| **Llamadas** | Secretaria | Una cola: *Horas por llenar* (ofrecer en orden) y *Citas por confirmar* (hoy y mañana, agrupadas por persona), con guion, motivo y plazo útil. Absorbe Recuperación y Recordatorios. |
+| **Lista de espera** | Secretaria | Orden real, motivo del orden y «Agendar» por persona. |
+| **Resumen** | Jefa | Frase de la semana, horas liberadas/recuperadas/perdidas, causas, qué cambió, dónde actuar, historial de ofertas (CSV) y «¿y si recuperáramos más?». Absorbe Panel, Historial y Lab (la metodología queda en la **Ficha técnica**). |
+
+Fijos: menú lateral con icono y texto (bajo 768 px, barra inferior), botón **Agendar hora** en las 3 pantallas de la secretaria, buscador único por código (atajo `/`), franja delgada de demostración (reloj, perfil, *Empezar de nuevo*, Ayuda). Cada pantalla, cita y hora liberada tiene su propia URL; las rutas antiguas redirigen.
+**Ayuda** (`#/ayuda`): mapa del menú, paso a paso de las tareas, teclado, colores y glosario; recorrido de 3 pasos en el primer ingreso (repetible desde Ayuda) y «Probar un caso guiado» (parte en CIT-0052).
+
+### Hallazgos corregidos
+1. Las 5 canceladas importadas (CIT-0052, 0092, 0097, 0146, 0148) ya estaban canceladas a la fecha de referencia (16-12-2026 12:00) y empiezan ≥ 60 min después: por R2 liberan cupo. Se guardan con origen «importada» y su razonamiento en la bitácora; `LEEME.txt` y `ejemplos_aceptacion.json` no lo contradicen (CIT-0052 reproduce CA1/CA2). 2. Se puede agendar (panel de 3 pasos). 3. Ninguna pantalla abre vacía. 4. «Llegó» solo el mismo día (también en el servidor) y en agendadas registra confirmada + llegó en una operación. 5. Recordatorios agrupados: una llamada por persona. 6. Cada llamada registra *Vendrá / No vendrá / No contestó* y actúa (confirma o cancela y propone a quién ofrecer la hora). 7. Motivo de cancelación con lista corta. 8. Lab sin jerga en pantalla. 9. Una copia de datos por visita + *Empezar de nuevo*. 10–14. Títulos completos, filtros en una fila, scroll inicial correcto, fechas legibles, diálogo de cancelar con una sola frase de consecuencia.
+
+### Decisiones y supuestos
+- **Horario de atención (supuesto):** el paquete no trae horarios de profesionales; se dedujo de `agenda.csv`: lunes a viernes, 09:00–12:00 y 14:00–15:30, citas de 30 min. Es configurable en `backend/app/config.py` (`HORARIO_ATENCION`). Fuera de él la agenda dice «Sin horario informado».
+- **Cancelaciones importadas:** ver hallazgo 1 (supuesto declarado).
+- **Desempate R3:** prioridad → fecha de ingreso → **código de persona** (el id interno solo es el último desempate técnico). Se corrigió respecto de la versión anterior, que desempataba por orden de registro.
+- **Qué esperar** (solo decide qué hacer; nunca cambia el orden de la lista de espera, la marca R7 ni quita horas): rango del 80 % para las ausencias del día (beta-binomial predictiva, previa uniforme) con los resultados desde el 1-oct-2026; para mañana con los datos iniciales: 48 citas, 19 sin confirmar, entre 6 y 15 ausencias. Tendencia: 10/152 (jun–ago) vs 33/153 (oct–dic), prueba exacta de Fisher p ≈ 0,0002; los periodos se eligieron después de ver los datos (se declara en la Ficha técnica). No se muestra riesgo en % por persona, mejor hora para llamar, comparaciones por especialidad/profesional ni sobreventa.
+- **Validación semana a semana** (`scripts/backtest_que_esperar.py`): cobertura 100 % (34/34 días) para un nivel nominal del 80 %. Es poco informativa: el historial trae 1–7 resultados por día y en 12 de 34 días el rango fue trivial; no es una muestra de la agenda de este centro. No se ensanchó nada.
+- **Sin teléfonos ni nombres** en los datos: se muestra «Teléfono no disponible en la demostración» y nunca se simula una llamada; los botones solo registran lo que la secretaria informa.
+- **Perfil jefa:** solo lectura, rechazado también en el servidor (403), incluido el reloj.
+- **Una copia por visita:** el cliente envía `X-Sesion`; el servidor crea `data/sesiones/<id>.db` copiando una plantilla. *Empezar de nuevo* crea otra copia y **no borra** nada (R5 intacta). Sin esa cabecera (API directa y pruebas) se usa la base principal.
+
+### Pruebas y medidas (reales, ejecutadas el 23-12-2026)
+- `pytest`: **266 pasan** (82 anteriores + 184 nuevas en `backend/tests/test_final.py`: CA1–CA5, todas las transiciones R1, cancelar a 61/60/59/30 min, orden con empates/otro centro/otra especialidad/choque horario, bordes de 90 días, dos aceptaciones simultáneas, bitácora no editable, estimación que no altera el orden, jefa 403, sesiones, agendar, llamadas, resumen).
+- 7 recorridos en navegador real (Chromium, Playwright) sobre la versión compilada: oferta CIT-0052 → PAC-022 rechaza → PAC-014 acepta (2 ofertas, cita nueva, Resumen actualizado sin salir de Llamadas); PAC-052 «No vendrá» libera la hora y propone a PAC-022; agendar desde un hueco vacío (se verifica que abre el panel con los datos del hueco; el flujo completo de 3 pasos se verificó aparte en las pruebas del panel y por API); llegada de una agendada = dos transiciones; jueves visto en miércoles sin «Llegó» y desde las 09:00; la jefa ve el Resumen, sin términos prohibidos y sin poder escribir; 390 px sin desborde y todo por teclado. axe-core: 0 violaciones en las 6 pantallas × 3 anchos (1366, 888, 390).
+- Rendimiento con 5.040 personas en espera (`docs/final/RENDIMIENTO.md`): lista paginada ≈ 65–72 ms, primera oferta ≈ 27 ms, `/llamadas` ≈ 250–290 ms, `/hoy/tareas` ≈ 100–116 ms (tras optimizar desde 884 y 609 ms). Sin red ni concurrencia.
+- Capturas de cada pantalla en escritorio, 888 px y móvil: `docs/final/capturas/`.
+
+### Lo que no está resuelto (honesto)
+- **No se hizo prueba de usabilidad con una persona ajena al proyecto.** Lo más cercano es la revisión con navegador y teclado descrita arriba.
+- El scroll inicial de *Hoy* se queda arriba (para ver «Ahora te toca» y «Qué esperar»); la línea de la hora actual marca dónde vamos. Solo baja a la hora actual si no hay tareas. Es una desviación consciente de «hoy abre en la hora actual».
+- `GET /llamadas` queda cerca de 300 ms con 5.000 personas y crecería con más horas liberadas simultáneas.
+- Sin revisión visual humana en todos los estados (diálogos a 888/390 px sin capturas).
+- Fuera de alcance: inicio de sesión real, envío de llamadas o mensajes, integración con ficha clínica.

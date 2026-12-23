@@ -9,7 +9,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 from .common import fmt_fecha
 
-ORDER = "e.prioridad_rank, e.fecha_ingreso, e.id"
+ORDER = "e.prioridad_rank, e.fecha_ingreso, e.paciente_id, e.id"   # R3: prioridad, ingreso, código de persona (id solo como último desempate técnico)
 
 SQL_FIRST = text(f"""
 SELECT e.id, e.paciente_id, e.prioridad, e.fecha_ingreso, e.centro_id
@@ -23,7 +23,7 @@ ORDER BY {ORDER} LIMIT 1""")
 SQL_POS = text("""
 SELECT COUNT(*) + 1 FROM lista_espera x
 WHERE x.centro_id = :centro AND x.especialidad_codigo = :esp AND x.estado = 'vigente'
-  AND (x.prioridad_rank, x.fecha_ingreso, x.id) < (:rank, :fecha, :id)""")
+  AND (x.prioridad_rank, x.fecha_ingreso, x.paciente_id, x.id) < (:rank, :fecha, :pac, :id)""")
 
 SQL_REPORT = text(f"""
 SELECT e.id, e.paciente_id, e.centro_id, e.prioridad, e.prioridad_rank, e.fecha_ingreso, e.estado,
@@ -47,7 +47,7 @@ def primer_elegible(s: Session, cupo) -> dict | None:
 
 def posicion_en_cola(s: Session, cand: dict, esp: str) -> int:
     rank = {"Alta": 1, "Media": 2, "Baja": 3}[cand["prioridad"]]
-    return s.execute(SQL_POS, {"centro": cand["centro_id"], "esp": esp, "rank": rank, "fecha": cand["fecha_ingreso"], "id": cand["id"]}).scalar()
+    return s.execute(SQL_POS, {"centro": cand["centro_id"], "esp": esp, "rank": rank, "fecha": cand["fecha_ingreso"], "pac": cand["paciente_id"], "id": cand["id"]}).scalar()
 
 
 def explicar(cand: dict, posicion: int, esp_nombre: str, centro: str) -> str:
@@ -84,6 +84,66 @@ def candidatos(s: Session, cupo) -> list[dict]:
                 d.update(elegible=True, motivo="Cumple especialidad, centro y disponibilidad horaria.", motivo_codigo="elegible", posicion_candidatos=pos_el)
         d.pop("oferta_previa", None); d.pop("oferta_previa_estado", None)
         out.append(d)
+    return out
+
+
+_FROM_ELEG = """FROM lista_espera e
+WHERE e.centro_id = :centro AND e.especialidad_codigo = :esp AND e.estado = 'vigente'
+  AND NOT EXISTS (SELECT 1 FROM ofertas o WHERE o.cupo_id = :cupo AND o.paciente_id = e.paciente_id)
+  AND NOT EXISTS (SELECT 1 FROM citas ci WHERE ci.paciente_id = e.paciente_id
+                  AND ci.estado NOT IN ('cancelada','no_asistio') AND ci.inicio < :fin AND ci.fin > :ini)"""
+SQL_ELEG_TOP = text(f"SELECT e.id, e.paciente_id, e.centro_id, e.prioridad, e.fecha_ingreso {_FROM_ELEG} ORDER BY {ORDER} LIMIT :n")
+SQL_ELEG_COUNT = text(f"SELECT COUNT(*) {_FROM_ELEG}")
+# Excluidos que importan a la secretaria (misma sede, vigentes): ya recibieron este cupo (y respondieron) o tienen una cita que choca.
+_FROM_EXCL = """FROM lista_espera e
+WHERE e.centro_id = :centro AND e.especialidad_codigo = :esp AND e.estado = 'vigente'
+  AND ( EXISTS (SELECT 1 FROM ofertas o WHERE o.cupo_id = :cupo AND o.paciente_id = e.paciente_id AND o.estado <> 'pendiente')
+        OR ( NOT EXISTS (SELECT 1 FROM ofertas o WHERE o.cupo_id = :cupo AND o.paciente_id = e.paciente_id)
+             AND EXISTS (SELECT 1 FROM citas ci WHERE ci.paciente_id = e.paciente_id AND ci.estado NOT IN ('cancelada','no_asistio')
+                         AND ci.inicio < :fin AND ci.fin > :ini) ) )"""
+SQL_EXCL_TOP = text(f"""SELECT e.id, e.paciente_id, e.centro_id, e.prioridad, e.fecha_ingreso,
+  (SELECT o.id FROM ofertas o WHERE o.cupo_id = :cupo AND o.paciente_id = e.paciente_id) AS oferta_previa,
+  (SELECT o.estado FROM ofertas o WHERE o.cupo_id = :cupo AND o.paciente_id = e.paciente_id) AS oferta_previa_estado,
+  (SELECT ci.id FROM citas ci WHERE ci.paciente_id = e.paciente_id AND ci.estado NOT IN ('cancelada','no_asistio')
+     AND ci.inicio < :fin AND ci.fin > :ini LIMIT 1) AS conflicto
+  {_FROM_EXCL} ORDER BY {ORDER} LIMIT :m""")
+SQL_EXCL_COUNT = text(f"SELECT COUNT(*) {_FROM_EXCL}")
+SQL_OTRO_TOP = text(f"""SELECT e.id, e.paciente_id, e.centro_id, e.prioridad, e.fecha_ingreso FROM lista_espera e
+  WHERE e.especialidad_codigo = :esp AND e.centro_id <> :centro ORDER BY e.centro_id, {ORDER} LIMIT :m""")
+SQL_OTRO_COUNT = text("SELECT COUNT(*) FROM lista_espera e WHERE e.especialidad_codigo = :esp AND e.centro_id <> :centro")
+
+
+def resumen_candidatos(s: Session, cupo, n_elegibles: int = 4, max_excluidos: int = 20, con_excluidos: bool = True) -> dict:
+    """Vista acotada para listas grandes: los primeros `n_elegibles` elegibles (en orden), cuántos hay en total y hasta
+    `max_excluidos` excluidos relevantes con su motivo. Misma regla que `candidatos()`, pero con consultas SQL con LIMIT
+    (no recorre toda la lista de la especialidad)."""
+    p = _p(cupo, cupo.id)
+    top = [dict(r) for r in s.execute(SQL_ELEG_TOP, {**p, "n": n_elegibles}).mappings()]
+    for i, d in enumerate(top, 1):
+        d.update(elegible=True, motivo="Cumple especialidad, centro y disponibilidad horaria.", motivo_codigo="elegible", posicion_candidatos=i)
+    out = {"elegibles": top, "n_elegibles": len(top), "excluidos": [], "n_excluidos": 0}
+    if len(top) >= n_elegibles or con_excluidos:
+        out["n_elegibles"] = s.execute(SQL_ELEG_COUNT, p).scalar()
+    if not con_excluidos:
+        return out
+    exc = []
+    for r in s.execute(SQL_EXCL_TOP, {**p, "m": max_excluidos}).mappings():
+        d = dict(r)
+        if d["oferta_previa"]:
+            d.update(motivo=f"Ya recibió la oferta #{d['oferta_previa']} por este cupo ({d['oferta_previa_estado'].replace('_', ' ')}); no se repite.", motivo_codigo="oferta_previa")
+        else:
+            d.update(motivo=f"Tiene la cita {d['conflicto']} que se solapa con el intervalo del cupo.", motivo_codigo="conflicto_horario")
+        d["elegible"] = False
+        exc.append(d)
+    n_exc = s.execute(SQL_EXCL_COUNT, p).scalar()
+    resto = max_excluidos - len(exc)
+    if resto > 0:
+        for r in s.execute(SQL_OTRO_TOP, {"esp": p["esp"], "centro": p["centro"], "m": resto}).mappings():
+            d = dict(r)
+            d.update(elegible=False, motivo=f"Pertenece al centro {d['centro_id']}; el cupo es de {cupo.centro_id}.", motivo_codigo="otro_centro")
+            exc.append(d)
+    n_exc += s.execute(SQL_OTRO_COUNT, {"esp": p["esp"], "centro": p["centro"]}).scalar()
+    out["excluidos"], out["n_excluidos"] = exc, n_exc
     return out
 
 

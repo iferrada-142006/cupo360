@@ -107,16 +107,16 @@ export default function App() {
         <div className="flex min-h-screen flex-col">
           <DemoStrip onClock={() => setClockOpen(true)} onReset={() => setReinicio(true)} onMenu={() => setDrawer(true)} />
           <div className="flex min-h-0 flex-1 md:items-start">
-            <aside aria-label="Navegación" className="on-dark sticky top-0 hidden h-[calc(100vh-2.25rem)] w-52 shrink-0 flex-col self-start bg-petroleo md:flex xl:w-60">
+            <aside aria-label="Navegación" className="on-dark sticky top-9 hidden h-[calc(100vh-2.25rem)] w-52 shrink-0 flex-col self-start bg-petroleo md:flex xl:w-60">
               <SideNav items={items} route={ruta} />
             </aside>
             <div className="flex min-w-0 flex-1 flex-col pb-16 md:pb-0">
-              <header className="sticky top-0 z-30 flex min-h-14 shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-b border-linea bg-superficie px-3 py-2 md:px-6">
+              <header className="sticky top-9 z-30 flex min-h-14 shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-b border-linea bg-superficie px-3 py-2 md:px-6">
                 <h1 className="min-w-0 text-xl font-semibold text-tinta max-sm:text-lg">{TITULOS[ruta]}</h1>
                 <div className="ml-auto flex min-w-0 items-center gap-2">
                   <Suspense fallback={null}><Buscador /></Suspense>
                   {esSecretaria && ctx.puedeOperar && (
-                    <Button variant="primary" icon={<CalendarPlus className="h-5 w-5" aria-hidden />} onClick={() => abrirAgendar()}>Agendar hora</Button>
+                    <Button data-tour="agendar" variant="primary" icon={<CalendarPlus className="h-5 w-5" aria-hidden />} onClick={() => abrirAgendar()}>Agendar hora</Button>
                   )}
                 </div>
               </header>
@@ -158,7 +158,7 @@ export default function App() {
 function DemoStrip({ onClock, onReset, onMenu }: { onClock: () => void; onReset: () => void; onMenu: () => void }) {
   const { ahora, puedeOperar, perfil } = useApp()
   return (
-    <div role="region" aria-label="Controles de la demostración" className="flex h-9 shrink-0 items-center gap-2 border-b border-white/10 bg-[#082830] px-3 text-xs text-petroleo-texto md:px-4">
+    <div role="region" aria-label="Controles de la demostración" className="sticky top-0 z-40 flex h-9 shrink-0 items-center gap-2 border-b border-white/10 bg-[#082830] px-3 text-xs text-petroleo-texto md:px-4">
       <span className="font-semibold text-white">Demostración</span><span className="max-sm:hidden">con datos ficticios</span>
       <div className="ml-auto hidden items-center gap-2 md:flex">
         <button type="button" disabled={!puedeOperar} onClick={onClock} title={puedeOperar ? 'Avanzar el reloj de la simulación' : 'Solo la secretaria puede avanzar el reloj'}
@@ -187,7 +187,7 @@ function SideNav({ items, route }: { items: NavItem[]; route: string }) {
       </div>
       <nav aria-label="Principal" className="flex min-h-0 flex-1 flex-col gap-1 px-2 pb-3 pt-2">
         {items.map(i => (
-          <a key={i.id} href={`#/${i.id}`} aria-current={route === i.id ? 'page' : undefined}
+          <a key={i.id} href={`#/${i.id}`} aria-current={route === i.id ? 'page' : undefined} data-tour={i.id === 'llamadas' ? 'llamadas' : undefined}
             className={cx('flex min-h-[44px] items-center gap-3 rounded-control px-3 text-base font-semibold transition-colors', route === i.id ? 'bg-white/15 text-white' : 'text-petroleo-texto hover:bg-white/10 hover:text-white')}>
             <i.Icon className="h-5 w-5 shrink-0" aria-hidden /><span className="min-w-0 flex-1 truncate">{i.label}</span>{i.id === 'llamadas' && <Badge n={pendientes} />}
           </a>
@@ -208,7 +208,7 @@ function BottomBar({ items, route }: { items: NavItem[]; route: string }) {
   return (
     <nav aria-label="Principal (móvil)" className="on-dark fixed inset-x-0 bottom-0 z-40 flex border-t border-white/10 bg-petroleo md:hidden">
       {items.map(i => (
-        <a key={i.id} href={`#/${i.id}`} aria-current={route === i.id ? 'page' : undefined}
+        <a key={i.id} href={`#/${i.id}`} aria-current={route === i.id ? 'page' : undefined} data-tour={i.id === 'llamadas' ? 'llamadas' : undefined}
           className={cx('relative flex min-h-[56px] flex-1 flex-col items-center justify-center gap-0.5 px-1 text-xs font-semibold', route === i.id ? 'bg-white/15 text-white' : 'text-petroleo-texto')}>
           <i.Icon className="h-5 w-5" aria-hidden /><span className="truncate">{i.label}</span>
           {i.id === 'llamadas' && <Badge n={pendientes} className="absolute right-[18%] top-1" />}

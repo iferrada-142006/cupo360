@@ -58,7 +58,7 @@ def _cupos_vivos(s: Session, ini: datetime, fin: datetime):
 def espera_info(s: Session, esp: str, centro: str) -> dict:
     r = s.execute(text("""SELECT COUNT(*) FROM lista_espera WHERE centro_id=:c AND especialidad_codigo=:e AND estado='vigente'"""), {"c": centro, "e": esp}).scalar()
     primera = s.execute(text("""SELECT paciente_id FROM lista_espera WHERE centro_id=:c AND especialidad_codigo=:e AND estado='vigente'
-                                ORDER BY prioridad_rank, fecha_ingreso, id LIMIT 1"""), {"c": centro, "e": esp}).scalar()
+                                ORDER BY prioridad_rank, fecha_ingreso, paciente_id, id LIMIT 1"""), {"c": centro, "e": esp}).scalar()
     return {"n": r, "primera": primera}
 
 

@@ -22,7 +22,7 @@ export const Button = forwardRef<HTMLButtonElement, BtnProps>(function Button({ 
   return (
     <button ref={ref} disabled={disabled || loading} aria-busy={loading || undefined}
       className={cx('inline-flex select-none items-center justify-center gap-2 whitespace-nowrap rounded-control border font-semibold transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-55',
-        size === 'md' ? 'h-10 px-4 text-sm' : 'h-8 px-3 text-sm', 'max-md:min-h-[44px]', BTN[variant], className)} {...rest}>
+        size === 'md' ? 'h-11 px-4 text-base' : 'h-9 px-3 text-sm', 'max-md:min-h-[44px]', BTN[variant], className)} {...rest}>
       {loading ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : icon}
       {children}
     </button>
@@ -256,7 +256,7 @@ export function DataTable<T>({ columns, rows, rowKey, caption, className, maxHei
         <table className="w-full border-separate border-spacing-0 text-sm">
           {caption && <caption className="sr-only">{caption}</caption>}
           <thead>
-            <tr>{columns.map(c => <th key={c.key} scope="col" style={c.width ? { width: c.width } : undefined} className={cx('sticky top-0 z-10 border-b border-linea bg-fondo px-3 py-2 text-xs font-semibold text-tinta-2', c.align === 'right' ? 'text-right' : 'text-left')}>{c.header}</th>)}</tr>
+            <tr>{columns.map(c => <th key={c.key} scope="col" style={c.width ? { width: c.width } : undefined} className={cx('sticky top-[92px] z-10 border-b border-linea bg-fondo px-3 py-2 text-xs font-semibold text-tinta-2', c.align === 'right' ? 'text-right' : 'text-left')}>{c.header}</th>)}</tr>
           </thead>
           <tbody>
             {rows.map(r => (
