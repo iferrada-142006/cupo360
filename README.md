@@ -214,7 +214,7 @@ Fijos: menú lateral con icono y texto (bajo 768 px, barra inferior), botón **A
 - Rendimiento con 5.040 personas en espera (`docs/final/RENDIMIENTO.md`): lista paginada ≈ 65–72 ms, primera oferta ≈ 27 ms, `/llamadas` ≈ 250–290 ms, `/hoy/tareas` ≈ 100–116 ms (tras optimizar desde 884 y 609 ms). Sin red ni concurrencia.
 - Capturas de cada pantalla en escritorio, 888 px y móvil: `docs/final/capturas/`.
 
-### Lo que no está resuelto (honesto)
+### Lo que no está resuelto 
 - **No se hizo prueba de usabilidad con una persona ajena al proyecto.** Lo más cercano es la revisión con navegador y teclado descrita arriba.
 - El scroll inicial de *Hoy* se queda arriba (para ver «Ahora te toca» y «Qué esperar»); la línea de la hora actual marca dónde vamos. Solo baja a la hora actual si no hay tareas. Es una desviación consciente de «hoy abre en la hora actual».
 - `GET /llamadas` queda cerca de 300 ms con 5.000 personas y crecería con más horas liberadas simultáneas.
